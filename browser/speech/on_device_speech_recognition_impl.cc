@@ -9,7 +9,6 @@
 
 #include "chrome/browser/speech/on_device_speech_recognition_impl.h"
 
-#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -45,30 +44,55 @@ media::mojom::AvailabilityStatus GetBraveOnDeviceSpeechAvailability(
 
 namespace {
 
-// Whether `Install` prompts before it downloads: only when it would start one.
-// Once the model is enabled it does not prompt, which lets `Install` run again
-// after the user allows it.
-bool ShouldPromptForBraveOnDeviceSpeechModel(
+// The model to ask the user to download before `Install` runs: the
+// multilingual model when one of `languages` needs it, because it also serves
+// English, and the English model otherwise. std::nullopt when none of
+// `languages` is `kDownloadable`, when one has no locale or is `kUnavailable`,
+// because `install()` then fails for all of them, or when the enabled model
+// serves them all.
+std::optional<local_ai::OnDeviceSpeechModel> GetBraveOnDeviceSpeechModelToAsk(
     content::BrowserContext* context,
     base::span<const std::string> languages,
     media::mojom::SpeechRecognitionQuality quality) {
-  if (languages.empty() || local_ai::ShouldInstallOnDeviceSpeechModel(
-                               g_browser_process->local_state(),
-                               local_ai::OnDeviceSpeechModel::kEnglish)) {
-    return false;
+  bool needs_download = false;
+  local_ai::OnDeviceSpeechModel model_to_ask =
+      local_ai::OnDeviceSpeechModel::kEnglish;
+  for (const std::string& language : languages) {
+    const local_ai::OnDeviceSpeechLocale* locale =
+        local_ai::ResolveOnDeviceSpeechLocale(language);
+    const media::mojom::AvailabilityStatus availability =
+        GetBraveOnDeviceSpeechAvailability(context, language, quality);
+    if (!locale ||
+        availability == media::mojom::AvailabilityStatus::kUnavailable) {
+      return std::nullopt;
+    }
+    if (availability == media::mojom::AvailabilityStatus::kDownloadable) {
+      needs_download = true;
+    }
+    if (locale->model == local_ai::OnDeviceSpeechModel::kMultilingual) {
+      model_to_ask = local_ai::OnDeviceSpeechModel::kMultilingual;
+    }
   }
-  return std::ranges::all_of(
-      languages, [context, quality](const std::string& language) {
-        return GetBraveOnDeviceSpeechAvailability(context, language, quality) ==
-               media::mojom::AvailabilityStatus::kDownloadable;
-      });
+  const std::optional<local_ai::OnDeviceSpeechModel> enabled =
+      local_ai::GetEnabledOnDeviceSpeechModel(g_browser_process->local_state());
+  // No prompt when nothing needs a download, or when the enabled model serves
+  // all `languages`. The English model serves them only when all of them are
+  // en-US, and then `model_to_ask` is the English model. The multilingual model
+  // serves all locales.
+  if (!needs_download || enabled == model_to_ask ||
+      enabled == local_ai::OnDeviceSpeechModel::kMultilingual) {
+    return std::nullopt;
+  }
+  return model_to_ask;
 }
 
-// Answers the prompt that `PromptForBraveOnDeviceSpeechModel` shows. When the
-// user allows it, enables the model, which is what makes the component
-// registrar register the model for download, and runs `install` with
-// `callback`. Otherwise answers false.
+// Answers the prompt that `PromptForBraveOnDeviceSpeechModel` shows for
+// `model`. When the user allows it, enables `model`, which is what makes the
+// component registrar register the model for download, and runs `install` with
+// `callback`. Otherwise answers false. Allow keeps an enabled multilingual
+// model, because it serves all locales.
 void OnPromptAnswered(
+    local_ai::OnDeviceSpeechModel model,
     base::OnceCallback<void(base::OnceCallback<void(bool)>)> install,
     base::OnceCallback<void(bool)> callback,
     bool allowed) {
@@ -76,15 +100,20 @@ void OnPromptAnswered(
     std::move(callback).Run(false);
     return;
   }
-  local_ai::EnableOnDeviceSpeechModel(*g_browser_process->local_state(),
-                                      local_ai::OnDeviceSpeechModel::kEnglish);
+  PrefService& local_state = *g_browser_process->local_state();
+  if (local_ai::GetEnabledOnDeviceSpeechModel(&local_state) !=
+      local_ai::OnDeviceSpeechModel::kMultilingual) {
+    local_ai::EnableOnDeviceSpeechModel(local_state, model);
+  }
   std::move(install).Run(std::move(callback));
 }
 
-// Runs `install` with `callback` once the user allows it, and otherwise answers
-// false. "Don't ask again" is answered without a prompt.
+// Asks to download `model`. Runs `install` with `callback` once the user allows
+// it, and otherwise answers false. "Don't ask again" is answered without a
+// prompt.
 void PromptForBraveOnDeviceSpeechModel(
     content::RenderFrameHost& rfh,
+    local_ai::OnDeviceSpeechModel model,
     base::OnceCallback<void(base::OnceCallback<void(bool)>)> install,
     base::OnceCallback<void(bool)> callback) {
   Profile* profile = Profile::FromBrowserContext(rfh.GetBrowserContext());
@@ -99,7 +128,7 @@ void PromptForBraveOnDeviceSpeechModel(
   manager->AddRequest(
       &rfh, std::make_unique<OnDeviceSpeechModelPermissionRequest>(
                 *profile->GetPrefs(), rfh.GetLastCommittedOrigin().GetURL(),
-                base::BindOnce(&OnPromptAnswered, std::move(install),
+                base::BindOnce(&OnPromptAnswered, model, std::move(install),
                                std::move(callback))));
 }
 
@@ -202,10 +231,13 @@ bool MaybeHandleBraveOnDeviceSpeechInstall(
     impl->Install(*locale_tags, quality, std::move(callback));
     return true;
   }
-  if (frame_can_use_on_device_speech &&
-      ShouldPromptForBraveOnDeviceSpeechModel(context, languages, quality)) {
+  const std::optional<local_ai::OnDeviceSpeechModel> model =
+      frame_can_use_on_device_speech
+          ? GetBraveOnDeviceSpeechModelToAsk(context, languages, quality)
+          : std::nullopt;
+  if (model) {
     PromptForBraveOnDeviceSpeechModel(
-        rfh,
+        rfh, *model,
         base::BindOnce(&OnDeviceSpeechRecognitionImpl::Install, std::move(impl),
                        languages, quality),
         std::move(callback));
