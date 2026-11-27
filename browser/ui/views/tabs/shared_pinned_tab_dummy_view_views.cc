@@ -15,6 +15,9 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/contents_container_view.h"
+#include "chrome/browser/ui/views/frame/contents_web_view.h"
+#include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRect.h"
@@ -43,13 +46,20 @@ void SharedPinnedTabDummyView::CreateAndInstall(
       dummy_view->dummy_contents_);
   CHECK(browser);
 
+  // |dummy_contents_| isn't necessarily the active tab - it could be the
+  // other pane of a split that's foreground alongside the active tab - so
+  // look up the container actually showing it rather than assuming the
+  // active one.
+  auto* container_view =
+      BrowserView::GetBrowserViewForBrowser(browser)
+          ->multi_contents_view()
+          ->GetContentsContainerViewFor(dummy_view->dummy_contents_);
+  CHECK(container_view);
+
   // Transfer ownership to WebView via TakeCrashedOverlayView(), which hides
   // the native content holder and shows the overlay in its place.
-  // TODO(sko) We should take split view into account. This is the same problem
-  // as with SadTabView.
-  BrowserView::GetBrowserViewForBrowser(browser)
-      ->GetActiveContentsWebView()
-      ->TakeCrashedOverlayView(std::move(dummy_view));
+  container_view->contents_view()->TakeCrashedOverlayView(
+      std::move(dummy_view));
 
   // WebView hides the crash overlay when web contents is not crashed. The
   // dummy contents intentionally has no renderer (kNoRendererProcess), so

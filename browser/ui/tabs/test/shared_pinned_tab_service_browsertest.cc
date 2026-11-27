@@ -34,13 +34,17 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/features.h"
+#include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/contents_container_view.h"
+#include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/serialized_user_agent_override.h"
+#include "components/split_tabs/split_tab_visual_data.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/test/browser_test.h"
@@ -537,6 +541,141 @@ IN_PROC_BROWSER_TEST_F(SharedPinnedTabServiceBrowserTest,
   EXPECT_TRUE(service->IsDummyContents(model_2->GetWebContentsAt(1)));
   EXPECT_TRUE(service->IsDummyContents(model_1->GetWebContentsAt(0)));
   EXPECT_TRUE(service->IsSharedContents(model_1->GetWebContentsAt(1)));
+}
+
+// If two shared pinned tabs become a split's foreground pair in one window,
+// both must migrate to that window - not just whichever one happens to be
+// TabStripModel::active_index(). Otherwise the split's other pane stays a
+// dummy where it's shown, while the window that still owns it keeps real
+// contents for a tab it isn't even displaying.
+IN_PROC_BROWSER_TEST_F(SharedPinnedTabServiceBrowserTest,
+                       SplitForegroundPair_BothMigrateToActiveWindow) {
+  auto* browser_1 = browser();
+  auto* tab_strip_model_1 = browser_1->tab_strip_model();
+  auto* service = GetForBrowser(browser_1);
+  ASSERT_TRUE(service);
+
+  // Two shared pinned tabs in browser_1, both owned by it initially.
+  tab_strip_model_1->SetTabPinned(0, /* pinned= */ true);
+  chrome::AddTabAt(browser_1, GURL(), /*index=*/-1, /*foreground=*/false);
+  tab_strip_model_1->SetTabPinned(1, /* pinned= */ true);
+  ASSERT_EQ(2, tab_strip_model_1->IndexOfFirstNonPinnedTab());
+  ASSERT_TRUE(
+      service->IsSharedContents(tab_strip_model_1->GetWebContentsAt(0)));
+  ASSERT_TRUE(
+      service->IsSharedContents(tab_strip_model_1->GetWebContentsAt(1)));
+
+  auto* browser_2 = CreateNewBrowser();
+  service->OnBrowserActivated(browser_2);
+  auto* tab_strip_model_2 = browser_2->tab_strip_model();
+  ASSERT_EQ(2, tab_strip_model_2->IndexOfFirstNonPinnedTab());
+  ASSERT_TRUE(service->IsDummyContents(tab_strip_model_2->GetWebContentsAt(0)));
+  ASSERT_TRUE(service->IsDummyContents(tab_strip_model_2->GetWebContentsAt(1)));
+
+  // Give browser_2 ownership of the first pinned tab, as if the user had last
+  // viewed it there - splitting the two tabs' ownership across windows.
+  BrowserWindow::FromBrowser(browser_2)->Show();
+  tab_strip_model_2->ActivateTabAt(0);
+  WaitUntil(base::BindLambdaForTesting([&]() {
+    return service->IsSharedContents(tab_strip_model_2->GetWebContentsAt(0));
+  }));
+  ASSERT_TRUE(service->IsDummyContents(tab_strip_model_1->GetWebContentsAt(0)));
+  ASSERT_TRUE(
+      service->IsSharedContents(tab_strip_model_1->GetWebContentsAt(1)));
+
+  // Back in browser_1, combine the two tabs into a split - one of them is
+  // only a dummy there, the other (the pivot/active tab) is real.
+  tab_strip_model_1->ActivateTabAt(1);
+  tab_strip_model_1->AddToNewSplit(
+      {0},
+      split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kSideBySide),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  // Switching focus to browser_1 must migrate both split members to it, not
+  // just the one that's literally active_index().
+  service->OnBrowserActivated(browser_1);
+  WaitUntil(base::BindLambdaForTesting([&]() {
+    return service->IsSharedContents(tab_strip_model_1->GetWebContentsAt(0));
+  }));
+
+  EXPECT_TRUE(
+      service->IsSharedContents(tab_strip_model_1->GetWebContentsAt(0)));
+  EXPECT_TRUE(
+      service->IsSharedContents(tab_strip_model_1->GetWebContentsAt(1)));
+  EXPECT_TRUE(service->IsDummyContents(tab_strip_model_2->GetWebContentsAt(0)));
+  EXPECT_TRUE(service->IsDummyContents(tab_strip_model_2->GetWebContentsAt(1)));
+}
+
+// When a window still displaying a split (but no longer focused) loses
+// ownership of one of the split's two tabs to a different, newly-activated
+// window, the losing window's own pane for that tab must show the dummy
+// placeholder - not go blank. The placeholder has to be installed on that
+// tab's own pane, not whichever pane happens to be the model's active_index().
+IN_PROC_BROWSER_TEST_F(
+    SharedPinnedTabServiceBrowserTest,
+    SplitSiblingStolenWhileWindowInactive_StillShowsDummyPlaceholder) {
+  auto* browser_1 = browser();
+  auto* tab_strip_model_1 = browser_1->tab_strip_model();
+  auto* service = GetForBrowser(browser_1);
+  ASSERT_TRUE(service);
+  BrowserWindow::FromBrowser(browser_1)->Show();
+
+  // Two shared pinned tabs in browser_1, combined into a split with the
+  // second one (Y) as the active/pivot tab.
+  tab_strip_model_1->SetTabPinned(0, /* pinned= */ true);
+  chrome::AddTabAt(browser_1, GURL(), /*index=*/-1, /*foreground=*/false);
+  tab_strip_model_1->SetTabPinned(1, /* pinned= */ true);
+  ASSERT_EQ(2, tab_strip_model_1->IndexOfFirstNonPinnedTab());
+  auto* tab_x = tab_strip_model_1->GetWebContentsAt(0);
+
+  tab_strip_model_1->ActivateTabAt(1);
+  tab_strip_model_1->AddToNewSplit(
+      {0},
+      split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kSideBySide),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  ASSERT_TRUE(tab_strip_model_1->GetSplitForTab(1).has_value());
+
+  // A new window, with the two pinned tabs inactive and a fresh active tab.
+  auto* browser_2 = CreateNewBrowser();
+  BrowserWindow::FromBrowser(browser_2)->Show();
+  service->OnBrowserActivated(browser_2);
+  auto* tab_strip_model_2 = browser_2->tab_strip_model();
+  ASSERT_EQ(2, tab_strip_model_2->IndexOfFirstNonPinnedTab());
+  ASSERT_EQ(3, tab_strip_model_2->count());
+  ASSERT_EQ(2, tab_strip_model_2->active_index());
+
+  // In browser_2, activate the first pinned tab (tab_x) - this steals it
+  // away from browser_1, even though browser_1 never loses focus from the
+  // service's perspective of "activate browser_1 again".
+  tab_strip_model_2->ActivateTabAt(0);
+  WaitUntil(base::BindLambdaForTesting([&]() {
+    return service->IsSharedContents(tab_strip_model_2->GetWebContentsAt(0));
+  }));
+
+  // browser_1's pane for tab_x is now a dummy - but it must still be the
+  // pane actually showing the dummy placeholder, not browser_1's active pane
+  // (which is still tab_y, untouched by this).
+  auto* browser_view_1 =
+      static_cast<BrowserView*>(BrowserWindow::FromBrowser(browser_1));
+  auto* x_dummy = tab_strip_model_1->GetWebContentsAt(0);
+  EXPECT_TRUE(service->IsDummyContents(x_dummy));
+  EXPECT_NE(tab_x, x_dummy);
+
+  auto* active_contents_view = browser_view_1->GetActiveContentsWebView();
+  EXPECT_NE(x_dummy, active_contents_view->web_contents())
+      << "browser_1's active pane should still be showing tab_y";
+
+  auto* x_container_view =
+      browser_view_1->multi_contents_view()->GetContentsContainerViewFor(
+          x_dummy);
+  ASSERT_TRUE(x_container_view)
+      << "tab_x's own pane should still exist and show its dummy contents";
+  EXPECT_NE(active_contents_view, x_container_view->contents_view())
+      << "the dummy placeholder belongs on tab_x's own pane, not tab_y's "
+         "active pane";
+  EXPECT_TRUE(x_container_view->contents_view()->DetachCrashedOverlayView())
+      << "tab_x's pane should have the dummy placeholder view installed, "
+         "not be left blank";
 }
 
 #if !BUILDFLAG(IS_MAC)

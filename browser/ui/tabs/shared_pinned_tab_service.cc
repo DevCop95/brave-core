@@ -660,32 +660,32 @@ void SharedPinnedTabService::OnActiveTabChanged(
     return;
   }
 
-  const auto active_index = tab_strip_model->active_index();
-  if (active_index == TabStripModel::kNoTab) {
-    // The browser could be in the middle of shutdown
-    return;
-  }
+  // If the active tab is part of a split, its sibling(s) are rendered on
+  // screen at the same time and need the same treatment - otherwise a split
+  // sibling's shared contents can be left owned by a different window than
+  // the one actually displaying it.
+  for (tabs::TabInterface* tab : tab_strip_model->GetForegroundTabs()) {
+    const int raw_index = tab_strip_model->GetIndexOfTab(tab);
+    if (!tab_strip_model->IsTabPinned(raw_index) ||
+        SharedPinnedTabExclusionMarker::FromWebContents(tab->GetContents())) {
+      continue;
+    }
 
-  if (!tab_strip_model->IsTabPinned(active_index) ||
-      SharedPinnedTabExclusionMarker::FromWebContents(
-          tab_strip_model->GetWebContentsAt(active_index))) {
-    return;
-  }
+    const int canonical_index = ToCanonicalIndex(tab_strip_model, raw_index);
+    if (pinned_tab_data_.at(canonical_index).contents_owner_model ==
+        tab_strip_model) {
+      // this pinned tab already has the shared contents.
+      DCHECK_EQ(pinned_tab_data_.at(canonical_index).shared_contents,
+                tab_strip_model->GetWebContentsAt(raw_index));
+      continue;
+    }
 
-  const int canonical_index = ToCanonicalIndex(tab_strip_model, active_index);
-  if (pinned_tab_data_.at(canonical_index).contents_owner_model ==
-      tab_strip_model) {
-    // this pinned tab already has the shared contents.
-    DCHECK_EQ(pinned_tab_data_.at(canonical_index).shared_contents,
-              tab_strip_model->GetWebContentsAt(active_index));
-    return;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &SharedPinnedTabService::MoveSharedWebContentsToActiveBrowser,
+            weak_ptr_factory_.GetWeakPtr(), canonical_index));
   }
-
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          &SharedPinnedTabService::MoveSharedWebContentsToActiveBrowser,
-          weak_ptr_factory_.GetWeakPtr(), canonical_index));
 }
 
 void SharedPinnedTabService::OnTabUnpinned(
@@ -1003,8 +1003,10 @@ void SharedPinnedTabService::MoveSharedWebContentsToBrowser(
             CreateDummyWebContents(pinned_tab_data.shared_contents));
     DCHECK_EQ(pinned_tab_data.shared_contents, unique_shared_contents.get());
 
-    // Install DummyView to the dummy contents.
-    if (old_owner_model->active_index() == raw_index_in_old_owner) {
+    // Install DummyView to the dummy contents if it's still on screen in
+    // |old_owner_model| - e.g. the other half of a split that remains
+    // foreground there even though it's no longer the model's active_index().
+    if (old_owner_model->IsTabInForeground(raw_index_in_old_owner)) {
       DummyContentsData::FromWebContents(
           old_owner_model->GetWebContentsAt(raw_index_in_old_owner))
           ->ShowDummyView();
