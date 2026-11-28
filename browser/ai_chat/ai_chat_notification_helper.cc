@@ -8,16 +8,23 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
+#include "brave/components/ai_chat/core/common/ai_chat_urls.h"
 #include "chrome/browser/notifications/notification_display_service.h"
 #include "chrome/browser/notifications/notification_display_service_factory.h"
 #include "chrome/browser/notifications/notification_handler.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/navigator/browser_navigator.h"
+#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "components/grit/brave_components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/public/cpp/notification_delegate.h"
 #include "ui/message_center/public/cpp/notification_types.h"
@@ -31,18 +38,33 @@ namespace {
 constexpr char kAIChatNotificationIdPrefix[] = "ai_chat.";
 constexpr char kAIChatNotifierId[] = "brave.ai_chat";
 
-// TODO(https://github.com/brave/brave-browser/issues/60355): Navigate to the
-// conversation on click.
+// Opens the conversation in a new tab, showing a browser window for the
+// profile if it has none.
 class AIChatNotificationClickDelegate
     : public message_center::NotificationDelegate {
  public:
-  AIChatNotificationClickDelegate() = default;
+  AIChatNotificationClickDelegate(base::WeakPtr<Profile> profile,
+                                  std::string conversation_uuid)
+      : profile_(std::move(profile)),
+        conversation_uuid_(std::move(conversation_uuid)) {}
 
   void Click(const std::optional<int>& button_index,
-             const std::optional<std::u16string>& reply) override {}
+             const std::optional<std::u16string>& reply) override {
+    if (!profile_) {
+      return;
+    }
+    NavigateParams params(profile_.get(), ConversationUrl(conversation_uuid_),
+                          ui::PAGE_TRANSITION_LINK);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.window_action = NavigateParams::WindowAction::kShowWindow;
+    Navigate(&params);
+  }
 
  private:
   ~AIChatNotificationClickDelegate() override = default;
+
+  base::WeakPtr<Profile> profile_;
+  const std::string conversation_uuid_;
 };
 
 std::string GetAIChatNotificationId(const std::string& conversation_uuid) {
@@ -79,13 +101,16 @@ void AIChatNotificationHelper::ShowCompletionNotification(
                      : IDS_AI_CHAT_NOTIFICATION_BODY);
 
   message_center::RichNotificationData data;
+  data.remove_on_click = true;
 
   auto notification = std::make_unique<message_center::Notification>(
       message_center::NOTIFICATION_TYPE_SIMPLE, notification_id, title, message,
       ui::ImageModel(), std::u16string(), GURL(),
       message_center::NotifierId(message_center::NotifierType::SYSTEM_COMPONENT,
                                  kAIChatNotifierId),
-      data, base::MakeRefCounted<AIChatNotificationClickDelegate>());
+      data,
+      base::MakeRefCounted<AIChatNotificationClickDelegate>(
+          profile_->GetWeakPtr(), conversation_uuid));
 
   display_service->Display(NotificationHandler::Type::TRANSIENT, *notification,
                            nullptr);
