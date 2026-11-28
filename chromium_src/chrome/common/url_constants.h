@@ -556,7 +556,7 @@ inline constexpr char kWindowsXPVistaDeprecationURL[] =
 // The URL for the "learn more" link on the Windows version obsolescence
 // infobar.
 inline constexpr char kWindowsObsoleteURL[] =
-    "https://support.brave.app/hc/en-us/articles/11197967945613";
+    "https://support.brave.app/hc/en-us/articles/360021357112";
 
 // The URL for the "Learn more" page for process isolation.
 inline constexpr char kProcessIsolationLearnMoreUrl[] =
