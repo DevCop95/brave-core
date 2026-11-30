@@ -1161,16 +1161,6 @@ std::vector<std::string> GetAccountPermissionIdentifiers(
   return base::ToVector(account_ids, &GetAccountPermissionIdentifier);
 }
 
-mojom::CoinType GetAccountsCoinType(
-    const std::vector<mojom::AccountIdPtr>& accounts) {
-  CHECK(!accounts.empty());
-  auto coin = accounts[0]->coin;
-  for (const auto& account : accounts) {
-    CHECK_EQ(coin, account->coin) << "Accounts must be of the same coin type";
-  }
-  return coin;
-}
-
 bool IsBraveWalletOrigin(const url::Origin& origin) {
   return origin == url::Origin::Create(GURL(kBraveUIWalletPanelURL)) ||
          origin == url::Origin::Create(GURL(kBraveUIWalletPageURL));

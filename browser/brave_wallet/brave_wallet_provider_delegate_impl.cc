@@ -18,7 +18,6 @@
 #include "brave/components/brave_wallet/browser/brave_wallet_utils.h"
 #include "brave/components/brave_wallet/browser/permission_utils.h"
 #include "brave/components/brave_wallet/common/brave_wallet.mojom.h"
-#include "brave/components/brave_wallet/common/common_utils.h"
 #include "brave/components/permissions/contexts/brave_wallet_permission_context.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
@@ -28,6 +27,20 @@
 namespace brave_wallet {
 
 namespace {
+
+std::optional<mojom::CoinType> GetAccountsCoinType(
+    const std::vector<mojom::AccountIdPtr>& accounts) {
+  if (accounts.empty()) {
+    return std::nullopt;
+  }
+  auto coin = accounts[0]->coin;
+  for (const auto& account : accounts) {
+    if (account->coin != coin) {
+      return std::nullopt;
+    }
+  }
+  return coin;
+}
 
 void OnRequestPermissions(
     BraveWalletProviderDelegate::RequestPermissionsCallback callback,
@@ -86,11 +99,11 @@ std::vector<mojom::AccountIdPtr>
 BraveWalletProviderDelegateImpl::GetAllowedAccounts(
     const std::vector<mojom::AccountIdPtr>& accounts) {
   auto type = GetAccountsCoinType(accounts);
-  if (IsPermissionDenied(type)) {
+  if (!type || IsPermissionDenied(*type)) {
     return std::vector<mojom::AccountIdPtr>();
   }
 
-  auto permission = CoinTypeToPermissionType(type);
+  auto permission = CoinTypeToPermissionType(*type);
   if (!permission) {
     return std::vector<mojom::AccountIdPtr>();
   }
@@ -103,13 +116,18 @@ void BraveWalletProviderDelegateImpl::RequestPermissions(
     const std::vector<mojom::AccountIdPtr>& accounts,
     const url::Origin& origin,
     RequestPermissionsCallback callback) {
-  auto type = GetAccountsCoinType(accounts);
   if (!IsWeb3NotificationAllowed()) {
     std::move(callback).Run(mojom::RequestPermissionsError::kNone, {});
     return;
   }
-  auto request_type = CoinTypeToPermissionRequestType(type);
-  auto permission = CoinTypeToPermissionType(type);
+  auto type = GetAccountsCoinType(accounts);
+  if (!type) {
+    std::move(callback).Run(mojom::RequestPermissionsError::kInternal, {});
+    return;
+  }
+
+  auto request_type = CoinTypeToPermissionRequestType(*type);
+  auto permission = CoinTypeToPermissionType(*type);
   if (!request_type || !permission) {
     std::move(callback).Run(mojom::RequestPermissionsError::kInternal, {});
     return;

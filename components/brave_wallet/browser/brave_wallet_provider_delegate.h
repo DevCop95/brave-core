@@ -34,13 +34,13 @@ class BraveWalletProviderDelegate {
   virtual void WalletInteractionDetected() = 0;
   virtual void ShowAccountCreation(mojom::CoinType type,
                                    const url::Origin& origin) = 0;
-  // All `accounts` must be of the same coin type (inferred from AccountId).
+  // Requests dapp permissions for given accounts. `callback` will be invoked
+  // with subset of `accounts` which got permission granted.
   virtual void RequestPermissions(
       const std::vector<mojom::AccountIdPtr>& accounts,
       const url::Origin& origin,
-      RequestPermissionsCallback) = 0;
+      RequestPermissionsCallback callback) = 0;
   virtual bool IsAccountAllowed(const mojom::AccountIdPtr& account) = 0;
-  // All `accounts` must be of the same coin type (inferred from AccountId).
   // Returns the subset of `accounts` that are currently allowed.
   virtual std::vector<mojom::AccountIdPtr> GetAllowedAccounts(
       const std::vector<mojom::AccountIdPtr>& accounts) = 0;
