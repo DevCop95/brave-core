@@ -153,7 +153,6 @@
 -All/TabSharingUIViewsTabDiscardBrowserTest.ReplaceSharedTabStopsSharing/*
 
 # Tests below this point have not been diagnosed or had issues created yet.
--PDFPluginDisabledTest.*
 -AllowCurrentProfile_DifferentUserSignedInDefaultProfile/ExistingWinBrowserProfilesSigninUtilTest.*
 -AllowCurrentProfile_NoUserSignedIn/ExistingWinBrowserProfilesSigninUtilTest.*
 -AllowCurrentProfile_SameUserSignedIn/ExistingWinBrowserProfilesSigninUtilTest.*
@@ -186,6 +185,7 @@
 -PaymentRequestPaymentResponseAllContactDetailsTest.*
 -PaymentRequestShippingOptionViewControllerTest.*
 -PaymentRequestShowPromiseTest.*
+-PDFPluginDisabledTest.*
 -PictureInPictureLazyBackgroundPageApiTest.*
 -PictureInPicturePixelComparisonBrowserTest.*
 -PictureInPictureWindowControllerFencedFrameBrowserTest.*

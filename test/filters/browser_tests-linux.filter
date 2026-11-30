@@ -102,8 +102,8 @@
 # https://github.com/brave/brave-browser/issues/52572
 # https://github.com/brave/brave-browser/issues/52649
 # https://github.com/brave/brave-browser/issues/52569
--PDFPluginDisabledTest.DirectNavigationToPDF
 -ChromeMojoProxyResolverFactoryBrowserTest.*
+-PDFPluginDisabledTest.DirectNavigationToPDF
 -PluginResponseInterceptorURLLoaderThrottleBrowserTest.DownloadPdf
 
 # These fail because OsIntegrationTestOverride::GetShortcutPath and
@@ -376,11 +376,11 @@
 # at startup, which on Linux is the test's first tab now that activating a
 # browser window shows it. The tests expect no other infobars there, and
 # InfoBarUiTest keeps a dangling pointer to the notice once the tab closes.
--AlternateNavInfoBarDelegateCentralizedInlineLinksTest.InvokeUi_CentralizedInlineLinks
--AlternateNavInfoBarDelegateInlineLinksTest.InvokeUi_InlineLinks
 -All/InfoBarUiTest.*
 -All/TabSharingUIViewsTabDiscardBrowserTest.ReplaceNonSharedTabRemovesOldInfobar/*
 -All/TabSharingUIViewsTabDiscardBrowserTest.ReplaceSharedTabStopsSharing/*
+-AlternateNavInfoBarDelegateCentralizedInlineLinksTest.InvokeUi_CentralizedInlineLinks
+-AlternateNavInfoBarDelegateInlineLinksTest.InvokeUi_InlineLinks
 
 # Tests below this point have not been diagnosed or had issues created yet.
 -AccessCodeCastHandlerBrowserTest.*

@@ -655,7 +655,6 @@
 -All/GeolocationPrerenderBrowserTest.*/*
 -All/IntentPickerIconPrerenderingBrowserTest.PrerenderingShouldNotShowIntentPicker/*
 -All/LoginPromptPrerenderBrowserTest.*
--PDFExtensionPrerenderTest.*
 -All/PrerenderingChangePasswordNavigationThrottleBrowserTest.*
 -All/PrintPrerenderBrowserTest.*
 -All/SSLPrerenderTest.*
@@ -705,6 +704,7 @@
 -PageInfoBubbleViewPrerenderBrowserTest.*
 -PageLoadMetricsObserverPrerenderBrowserTest.*
 -PasswordManagerPrerenderBrowserTest.*
+-PDFExtensionPrerenderTest.*
 -PermissionRequestManagerWithPrerenderingTest.*
 -PersistentBackground/DeclarativeNetRequestApiPrerenderingTest.*
 -PictureInPictureWindowControllerPrerenderBrowserTest.*
@@ -1156,7 +1156,6 @@
 -All/DownloadFramePolicyBrowserTest_UpdateIframeSandboxFlags.*
 -All/DownloadReferrerPolicyTest.DownloadCrossDomainReferrerPolicy/0
 -All/DownloadReferrerPolicyTest.DownloadCrossDomainReferrerPolicy/2
--PDFExtensionTest.SandboxedPdfIframeNavigationDownloads
 -All/PolicyUILogsPageTest.DownloadLogs/*
 -AutomaticDownloadsPolicyTest.*
 -DownloadFramePolicyBrowserTest.AdScriptUseCounter*
@@ -1164,6 +1163,7 @@
 -EventInitiatorUtilsBrowserTest.AnchorDownloadOnExtensionPageIsAttributed
 -EventInitiatorUtilsBrowserTest.TabsUpdateToDownloadIsAttributed
 -GenericMimeHandlerBrowserTest.AlwaysOpenPdfExternallySuppressesGenericHandler
+-PDFExtensionTest.SandboxedPdfIframeNavigationDownloads
 
 # These tests fail because we intentionally disable fenced frames via
 # blink::features::kFencedFrames
@@ -1544,6 +1544,7 @@
 -All/ClientSideDetectionHostClipboardTest.ClipboardApiDoesNotTriggerPreclassificationCheckWithLongPayload/*
 -All/ClientSideDetectionHostClipboardTest.ClipboardApiDoesNotTriggerPreclassificationCheckWithShortPayload/*
 -All/ClientSideDetectionHostClipboardTest.ClipboardApiTriggersPreclassificationCheck/*
+-All/ClientSideDetectionServiceBrowserTest.*
 -All/SBSafeBrowsingServiceTest.NotificationsAcceptedReportSentWithCorrectOrigins/*
 -All/SBSafeBrowsingServiceTest.NotificationsAcceptedReportSentWithReferrerChain/*
 -CheckCompleteAfterNavigationFinish/SafeBrowsingBlockingPageAsyncChecksTimingTest*
@@ -1555,7 +1556,6 @@
 -ClientSideDetectionHostGeminiAntiscamProtectionTest.*
 -ClientSideDetectionHostPrerenderExclusiveAccessBrowserTest.*
 -ClientSideDetectionHostVibrateTest.*
--All/ClientSideDetectionServiceBrowserTest.*
 -ClientSideDetectionServiceBaseTest.*
 -ExtensionTelemetryServiceBrowserTest.*
 -ExtensionTelemetryServiceIncognitoBrowserTest.*
@@ -1728,9 +1728,6 @@
 
 # Flaky upstream.
 -All/MediaEngagementAutoplayBrowserTest.*
--PDFExtensionScrollTest.WithArrowLeftRightScrollToPage
--PDFExtensionScrollTest.WithPageDownUp
--PDFExtensionScrollTest.WithSpace
 -AppSessionRestoreTest.RestoreAppMinimized
 -AppSessionRestoreTest.RestoreMaximizedApp
 -ExtensionFrameHostBrowserTest.InvalidNameRequest
@@ -1738,6 +1735,9 @@
 -MediaFoundationEncryptedMediaTest.Playback_ClearLeadEncryptedCbcsVideo_Success
 -MediaFoundationEncryptedMediaTest.Playback_ClearLeadEncryptedCencVideo_Success
 -OnDeviceTranslationBrowserTest.FrameDeletedWhileCreatingATranslator
+-PDFExtensionScrollTest.WithArrowLeftRightScrollToPage
+-PDFExtensionScrollTest.WithPageDownUp
+-PDFExtensionScrollTest.WithSpace
 -PersistentBackground/ExecuteScriptApiTest.RemovedFrames/0
 -ProfileNetworkContextServiceCache*.TestCacheResetParameter
 -ServiceWorker/ExecuteScriptApiTest.RemovedFrames/0
@@ -1972,6 +1972,8 @@
 -All/IsolatedWebApp*.*/*
 -All/IwaDevHandlerAppTypeBrowserTest.*/*
 -All/SubAppsAdminPolicyTest.InstallPolicyMatrix/*
+-All/WebAppManagedConfigurationPolicyUITest.IwaManagedConfigurationTable*
+-All/WebAppMenuBrowserTest.InvokeUi_main_isolated/*
 -BrowserNavigatorIwaNewTabTest.*
 -BrowserNavigatorIwaTest.*
 -BrowsingDataModelBrowserTest.IsolatedWebApp*
@@ -2017,8 +2019,6 @@
 -UnframedIsolatedWebAppBrowserTest*.*
 -UnframedTest.*
 -WebAppInternalsIwaInstallationBrowserTest.*
--All/WebAppManagedConfigurationPolicyUITest.IwaManagedConfigurationTable*
--All/WebAppMenuBrowserTest.InvokeUi_main_isolated/*
 -WebAppTagIsolatedWebApp*.*
 -WebAppUninstallDialogViewIwaBrowserTest.*
 -WebAuthnAffiliationCheck/WebAuthnIWARemoteDesktopOverrideBrowserTest.IWAsPolicyAndPrefsSetDifferentRp_id/Affiliated
@@ -3078,10 +3078,6 @@
 -All/NonIsolatedReportingBrowserTest.*
 -All/OtherFrameNavigationDownloadBrowserTest_AdFrame.*
 -All/PDFExtensionJSInk2SaveTest.Ink2Save/*
--PDFExtensionJSInk2SaveToDriveBeforeUnloadTest.UploadFinished
--PDFExtensionJSInk2Test.Ink2*
--PDFExtensionJSInk2TextTest.Ink2*
--PDFExtensionJSTest.ViewerFilePicker
 -All/ProfileMenuViewExtensionsIphDismissTest.CloseIPH/_ProfileSwitch
 -All/ProfileMenuViewExtensionsIphDismissTest.CloseIPH/_SupervisedUser
 -All/ReportingBrowserTest.*
@@ -3366,7 +3362,11 @@
 -PasswordManagerCredentiallessIframeTest.DisablePasswordManagerOnCredentiallessIframe
 -PasswordManagerCredentiallessIframeTest.NoFormsSeen
 -PasswordManagerVotingBrowserTest.VerifyPasswordGenerationUpload
+-PDFExtensionJSInk2SaveToDriveBeforeUnloadTest.UploadFinished
 -PDFExtensionJSInk2SignaturesTest.Ink2Signatures*
+-PDFExtensionJSInk2Test.Ink2*
+-PDFExtensionJSInk2TextTest.Ink2*
+-PDFExtensionJSTest.ViewerFilePicker
 -PermissionDashboardBrowserTest.DisplayLHSIndicatorForCamera*
 -PermissionDashboardBrowserTest.DisplayLHSIndicatorTooltip
 -PersistentBackground/ExtensionManagementApiTest.*

@@ -537,9 +537,6 @@
 -All/ClientSideDetectionHostOnlyESBTest.TestPreClassificationCheckOnlyESBClassification/*
 -All/ClientSideDetectionHostSkipImageClassificationScoringTest.*/*
 -All/ClientSideDetectionServiceTest.*/*
--LastDownloadFinderTest.AddProfileAfterStarting
--LastDownloadFinderTest.NonBinaryOnly
--LastDownloadFinderTest.SimpleEndToEnd
 -All/SiteFamiliarityUtilsJsOptimizerParameterizedTest.DefaultBehavior/EsbFeatureEnabled_EsbUser
 -AntiVirusMetricsProviderTest.CallAsyncInit*/*
 -BundledSettingsMetricsProviderUnitTest.EnhancedBundle_SafeBrowsingMetrics
@@ -590,6 +587,9 @@
 -GetUserPopulationForProfileTest.PopulatesPopulation_WithoutSBERDeprecation
 -HttpsFirstModeSettingsTrackerTest.AdvancedProtectionStatusChange
 -HttpsFirstModeSettingsTrackerTest.AdvancedProtectionStatusChange_ShouldClearAllowlist
+-LastDownloadFinderTest.AddProfileAfterStarting
+-LastDownloadFinderTest.NonBinaryOnly
+-LastDownloadFinderTest.SimpleEndToEnd
 -NotificationTelemetryServiceTest.OnPushEventFinished/*
 -NotificationTelemetryServiceTest.SendsTelemetryReport/*
 -NotificationTelemetryServiceTest.ServiceWorkerSubscriptionSendsServiceWorkerBehavior/*
